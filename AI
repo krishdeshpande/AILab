@@ -1,0 +1,120 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <time.h>
+
+#define POP 20
+#define GEN 30
+
+int neuronOpts[5] = {16, 32, 64, 128, 256};
+int batchOpts[4] = {16, 32, 64, 128};
+
+typedef struct {
+    double lr;
+    int layers;
+    int neurons;
+    int batch;
+    double fitness;
+} Chromosome;
+
+double randDouble(double min, double max) {
+    return min + ((double)rand() / RAND_MAX) * (max - min);
+}
+
+double calcFitness(Chromosome c) {
+    double acc = 98.0
+        - fabs(c.lr - 0.01) * 150.0
+        - abs(c.layers - 3) * 3.5
+        - abs(c.neurons - 64) * 0.08
+        - abs(c.batch - 32) * 0.1;
+    if (acc < 0.0) acc = 0.0;
+    if (acc > 100.0) acc = 100.0;
+    return acc;
+}
+
+Chromosome randomChrom() {
+    Chromosome c;
+    c.lr = randDouble(0.001, 0.1);
+    c.layers = 1 + rand() % 5;
+    c.neurons = neuronOpts[rand() % 5];
+    c.batch = batchOpts[rand() % 4];
+    c.fitness = calcFitness(c);
+    return c;
+}
+
+Chromosome selectParent(Chromosome pop[]) {
+    int a = rand() % POP;
+    int b = rand() % POP;
+    return (pop[a].fitness > pop[b].fitness) ? pop[a] : pop[b];
+}
+
+Chromosome crossover(Chromosome p1, Chromosome p2) {
+    Chromosome child;
+    child.lr = p1.lr;
+    child.layers = p1.layers;
+    child.neurons = p2.neurons;
+    child.batch = p2.batch;
+    return child;
+}
+
+void mutate(Chromosome *c) {
+    if (rand() % 100 < 20) c->lr = randDouble(0.001, 0.1);
+    if (rand() % 100 < 20) c->layers = 1 + rand() % 5;
+    if (rand() % 100 < 20) c->neurons = neuronOpts[rand() % 5];
+    if (rand() % 100 < 20) c->batch = batchOpts[rand() % 4];
+}
+
+int main() {
+    srand(time(0));
+    Chromosome pop[POP], nextPop[POP];
+
+    for (int i = 0; i < POP; i++) {
+        pop[i] = randomChrom();
+    }
+
+    for (int g = 1; g <= GEN; g++) {
+        int bestIdx = 0;
+        for (int i = 1; i < POP; i++) {
+            if (pop[i].fitness > pop[bestIdx].fitness) {
+                bestIdx = i;
+            }
+        }
+
+        if (g == 1 || g % 5 == 0 || g == GEN) {
+            printf("Gen %2d | Best Val Acc: %.2f%% | LR: %.4f, Layers: %d, Neurons: %d, Batch: %d\n",
+                   g, pop[bestIdx].fitness, pop[bestIdx].lr, pop[bestIdx].layers,
+                   pop[bestIdx].neurons, pop[bestIdx].batch);
+        }
+
+        nextPop[0] = pop[bestIdx];
+
+        for (int i = 1; i < POP; i++) {
+            Chromosome p1 = selectParent(pop);
+            Chromosome p2 = selectParent(pop);
+            Chromosome child = crossover(p1, p2);
+            mutate(&child);
+            child.fitness = calcFitness(child);
+            nextPop[i] = child;
+        }
+
+        for (int i = 0; i < POP; i++) {
+            pop[i] = nextPop[i];
+        }
+    }
+
+    int best = 0;
+    for (int i = 1; i < POP; i++) {
+        if (pop[i].fitness > pop[best].fitness) {
+            best = i;
+        }
+    }
+
+    printf("\nOptimized Hyperparameters:\n");
+    printf("Learning Rate : %.4f\n", pop[best].lr);
+    printf("Hidden Layers : %d\n", pop[best].layers);
+    printf("Neurons       : %d\n", pop[best].neurons);
+    printf("Batch Size    : %d\n", pop[best].batch);
+    printf("Validation Acc: %.2f%%\n", pop[best].fitness);
+
+    return 0;
+}
